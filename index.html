@@ -1,0 +1,1962 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Dashboard Ejecutivo | Prioridad Comercial (CPC)</title>
+
+  <!-- Inter (optional); fallback to system -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- PapaParse -->
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+  <!-- D3 -->
+  <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+  <!-- Google Charts -->
+  <script src="https://www.gstatic.com/charts/loader.js"></script>
+
+  <style>
+    :root{
+      --bg: #F4F6F8;
+      --panel: #FFFFFF;
+      --muted: #6B7280;
+      --text: #0F172A;
+      --border: rgba(15, 23, 42, 0.10);
+      --shadow: 0 10px 30px rgba(2, 6, 23, 0.08);
+      --shadow-sm: 0 6px 18px rgba(2, 6, 23, 0.10);
+      --blue: #0B2A4A;
+      --blue-2: #123B63;
+      --chip: rgba(11, 42, 74, 0.08);
+      --good: #0EA5E9;
+      --warn: #F59E0B;
+      --bad: #EF4444;
+      --radius: 16px;
+    }
+
+    * { box-sizing: border-box; }
+    body{
+      margin:0;
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .wrap{
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 22px 18px 34px;
+    }
+
+    header{
+      display:flex;
+      align-items:flex-end;
+      justify-content:space-between;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+    .title{
+      display:flex;
+      flex-direction:column;
+      gap:4px;
+    }
+    h1{
+      font-size: 20px;
+      letter-spacing: -0.02em;
+      margin:0;
+      color: var(--blue);
+      font-weight: 800;
+    }
+    .subtitle{
+      margin:0;
+      color: var(--muted);
+      font-size: 12.5px;
+    }
+    .updated{
+      display:flex;
+      align-items:center;
+      gap:10px;
+      color: var(--muted);
+      font-size: 12.5px;
+      white-space:nowrap;
+    }
+    .dot{
+      width:10px;height:10px;border-radius:99px;
+      background: rgba(14,165,233,.35);
+      box-shadow: 0 0 0 4px rgba(14,165,233,.10);
+    }
+
+    .bar{
+      display:flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin: 12px 0 16px;
+      align-items:center;
+      justify-content:space-between;
+    }
+
+    .search{
+      flex: 1 1 360px;
+      min-width: 260px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 12px;
+      display:flex;
+      align-items:center;
+      gap:10px;
+      box-shadow: 0 1px 0 rgba(2,6,23,.02);
+    }
+    .search input{
+      border: none;
+      outline: none;
+      width:100%;
+      font-size: 13.5px;
+      background: transparent;
+    }
+    .search .icon{
+      width: 18px; height: 18px;
+      display:grid; place-items:center;
+      color: var(--muted);
+    }
+
+    .controls{
+      display:flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items:center;
+      justify-content:flex-end;
+    }
+
+    .ctrl{
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 10px;
+      display:flex;
+      align-items:center;
+      gap:10px;
+      box-shadow: 0 1px 0 rgba(2,6,23,.02);
+    }
+    .ctrl label{
+      font-size: 12px;
+      color: var(--muted);
+    }
+    select{
+      border: 1px solid rgba(15,23,42,.12);
+      border-radius: 12px;
+      padding: 7px 10px;
+      font-size: 12.5px;
+      outline:none;
+      background: #fff;
+      color: var(--text);
+    }
+
+    .toggle{
+      display:flex;
+      align-items:center;
+      gap: 8px;
+      user-select:none;
+    }
+    .switch{
+      width: 44px;
+      height: 26px;
+      border-radius: 999px;
+      background: rgba(11,42,74,.12);
+      position: relative;
+      border: 1px solid rgba(11,42,74,.18);
+      cursor:pointer;
+      flex: 0 0 auto;
+    }
+    .switch::after{
+      content:"";
+      width: 20px;
+      height: 20px;
+      border-radius: 999px;
+      background: var(--panel);
+      box-shadow: 0 6px 14px rgba(2,6,23,.16);
+      position:absolute;
+      left: 3px; top: 2.5px;
+      transition: transform .18s ease;
+    }
+    .switch.on{
+      background: rgba(11,42,74,.25);
+    }
+    .switch.on::after{
+      transform: translateX(18px);
+    }
+
+    .notice{
+      width:100%;
+      margin-top: 10px;
+      background: rgba(245,158,11,.12);
+      border: 1px solid rgba(245,158,11,.25);
+      color: rgba(146, 64, 14, 1);
+      border-radius: 14px;
+      padding: 10px 12px;
+      font-size: 12.5px;
+      display:none;
+    }
+
+    .grid{
+      display:grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+
+    .kpis{
+      display:grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 12px;
+    }
+    @media (max-width: 980px){
+      .kpis{ grid-template-columns: repeat(2, 1fr); }
+    }
+    .card{
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 12px;
+      box-shadow: 0 1px 0 rgba(2,6,23,.02);
+    }
+    .kpi-title{
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 6px;
+      display:flex;
+      align-items:center;
+      gap:8px;
+    }
+    .pill{
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--chip);
+      color: var(--blue);
+      border: 1px solid rgba(11,42,74,.12);
+    }
+    .kpi-val{
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--blue);
+    }
+    .kpi-sub{
+      margin-top: 6px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .two-col{
+      display:grid;
+      grid-template-columns: 1.25fr .75fr;
+      gap: 14px;
+    }
+    @media (max-width: 980px){
+      .two-col{ grid-template-columns: 1fr; }
+    }
+
+    .panel-title{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .panel-title h2{
+      font-size: 13px;
+      margin:0;
+      font-weight: 800;
+      color: var(--blue);
+    }
+    .chip{
+      display:inline-flex;
+      align-items:center;
+      gap:8px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: rgba(11,42,74,.06);
+      border: 1px solid rgba(11,42,74,.14);
+      color: var(--blue);
+      font-size: 12px;
+      white-space:nowrap;
+    }
+
+    /* Scatter */
+    .scatter-wrap{
+      position: relative;
+      height: 420px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      background: linear-gradient(180deg, rgba(11,42,74,.03), rgba(255,255,255,1));
+      overflow: hidden;
+    }
+    canvas#scatterCanvas{
+      position:absolute;
+      inset:0;
+    }
+    svg#scatterSvg{
+      position:absolute;
+      inset:0;
+      pointer-events:none;
+    }
+    .tooltip{
+      position: absolute;
+      z-index: 5;
+      background: rgba(255,255,255,.98);
+      border: 1px solid rgba(15,23,42,.12);
+      border-radius: 14px;
+      box-shadow: var(--shadow-sm);
+      padding: 10px 10px;
+      font-size: 12.5px;
+      color: var(--text);
+      width: 280px;
+      display:none;
+      pointer-events:none;
+    }
+    .tt-title{
+      font-weight: 800;
+      color: var(--blue);
+      margin-bottom: 8px;
+      font-size: 12.5px;
+    }
+    .tt-grid{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px 10px;
+    }
+    .tt-k{
+      color: var(--muted);
+      font-size: 11.5px;
+    }
+    .tt-v{
+      font-weight: 700;
+      font-size: 12px;
+      color: var(--text);
+      text-align:right;
+    }
+    .tt-note{
+      margin-top: 8px;
+      font-size: 11.5px;
+      color: var(--muted);
+      line-height: 1.35;
+    }
+
+    /* Table */
+    .table-wrap{
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .table-top{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap: 10px;
+      padding: 12px 12px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(11,42,74,.02);
+    }
+    .table-top .left{
+      display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+    }
+    .btn{
+      background: var(--blue);
+      color:#fff;
+      border:none;
+      border-radius: 14px;
+      padding: 9px 12px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor:pointer;
+      box-shadow: 0 10px 18px rgba(11,42,74,.20);
+    }
+    .btn.secondary{
+      background: rgba(11,42,74,.08);
+      color: var(--blue);
+      border: 1px solid rgba(11,42,74,.16);
+      box-shadow:none;
+    }
+    .btn:active{ transform: translateY(1px); }
+
+    .table{
+      width:100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+    thead th{
+      position: sticky;
+      top: 0;
+      background: #fff;
+      z-index: 1;
+      font-size: 12px;
+      text-align:left;
+      color: var(--muted);
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      user-select: none;
+    }
+    tbody td{
+      padding: 10px 12px;
+      border-bottom: 1px solid rgba(15,23,42,.06);
+      font-size: 12.8px;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    tbody tr:hover{
+      background: rgba(11,42,74,.04);
+      cursor:pointer;
+    }
+    .right{ text-align:right; }
+    .muted{ color: var(--muted); }
+    .tag{
+      display:inline-flex;
+      padding: 4px 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(11,42,74,.14);
+      background: rgba(11,42,74,.06);
+      color: var(--blue);
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .pagination{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap: 10px;
+      padding: 12px 12px;
+      background: #fff;
+    }
+    .pagination .pager{
+      display:flex; gap: 8px; align-items:center; flex-wrap:wrap;
+    }
+    .pagination .info{
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    /* Drawer */
+    .drawer-backdrop{
+      position: fixed;
+      inset: 0;
+      background: rgba(2,6,23,.45);
+      display:none;
+      z-index: 50;
+    }
+    .drawer{
+      position: fixed;
+      top: 0; right: 0;
+      height: 100%;
+      width: min(440px, 92vw);
+      background: var(--panel);
+      border-left: 1px solid rgba(15,23,42,.12);
+      box-shadow: var(--shadow);
+      transform: translateX(100%);
+      transition: transform .22s ease;
+      z-index: 60;
+      display:flex;
+      flex-direction:column;
+    }
+    .drawer.open{ transform: translateX(0); }
+    .drawer-head{
+      padding: 14px 14px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(11,42,74,.03);
+      display:flex;
+      justify-content:space-between;
+      gap: 10px;
+      align-items:flex-start;
+    }
+    .drawer-title{
+      display:flex;
+      flex-direction:column;
+      gap: 6px;
+      min-width: 0;
+    }
+    .drawer-title .name{
+      font-weight: 900;
+      color: var(--blue);
+      font-size: 14px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .drawer-title .meta{
+      display:flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items:center;
+    }
+    .xbtn{
+      border:none;
+      background: rgba(11,42,74,.08);
+      color: var(--blue);
+      border-radius: 12px;
+      padding: 8px 10px;
+      cursor:pointer;
+      font-weight: 900;
+    }
+    .drawer-body{
+      padding: 14px 14px;
+      overflow: auto;
+      display:flex;
+      flex-direction:column;
+      gap: 12px;
+    }
+    .kv{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px 12px;
+    }
+    .kv .k{ color: var(--muted); font-size: 12px; }
+    .kv .v{ font-weight: 800; text-align:right; font-size: 12.5px; }
+    .block{
+      border: 1px solid rgba(15,23,42,.10);
+      border-radius: var(--radius);
+      padding: 12px 12px;
+      background: #fff;
+    }
+    .block h3{
+      margin:0 0 8px;
+      font-size: 12.5px;
+      color: var(--blue);
+      font-weight: 900;
+    }
+    .bullets{
+      margin:0;
+      padding-left: 18px;
+      color: var(--text);
+      font-size: 12.6px;
+      line-height: 1.45;
+    }
+    .bullets li{ margin: 6px 0; }
+    .drawer-foot{
+      padding: 12px 14px;
+      border-top: 1px solid var(--border);
+      display:flex;
+      gap: 10px;
+      background: #fff;
+    }
+
+    /* Google chart */
+    #donut{
+      width:100%;
+      height: 420px;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <header>
+      <div class="title">
+        <h1>Prioridad Comercial (CPC) | Vista Ejecutiva</h1>
+        <p class="subtitle">Búsqueda, cuadrantes (penetración vs potencial) y recomendación táctica por cuenta.</p>
+      </div>
+      <div class="updated" title="Fecha local del navegador">
+        <span class="dot"></span>
+        <span id="updatedText">Actualizado: —</span>
+      </div>
+    </header>
+
+    <div class="bar">
+      <div class="search">
+        <span class="icon">⌕</span>
+        <input id="searchInput" type="text" placeholder="Buscar empresa (debounce 280 ms)…" />
+      </div>
+
+      <div class="controls">
+        <div class="ctrl toggle" title="Dinámico recalcula umbrales con datos filtrados. Fijo usa umbrales globales al cargar.">
+          <div id="toggleSwitch" class="switch on"></div>
+          <label><b>Umbral dinámico</b></label>
+        </div>
+
+        <div class="ctrl">
+          <label>Métrica X</label>
+          <select id="xSelect"></select>
+        </div>
+
+        <div class="ctrl">
+          <label>Métrica Y</label>
+          <select id="ySelect"></select>
+        </div>
+      </div>
+
+      <div id="notice" class="notice"></div>
+    </div>
+
+    <section class="kpis">
+      <div class="card">
+        <div class="kpi-title">Empresas <span class="pill" id="kpiFilteredPill">filtradas</span></div>
+        <div class="kpi-val" id="kpiTotal">—</div>
+        <div class="kpi-sub" id="kpiTotalSub">—</div>
+      </div>
+
+      <div class="card">
+        <div class="kpi-title">CPC promedio</div>
+        <div class="kpi-val" id="kpiCpcAvg">—</div>
+        <div class="kpi-sub">Escala 0–100</div>
+      </div>
+
+      <div class="card">
+        <div class="kpi-title">Con oportunidades</div>
+        <div class="kpi-val" id="kpiOpps">—</div>
+        <div class="kpi-sub" id="kpiOppsSub">Opps &gt; 0</div>
+      </div>
+
+      <div class="card">
+        <div class="kpi-title" id="kpiMoneyTitle">Importe total</div>
+        <div class="kpi-val" id="kpiMoney">—</div>
+        <div class="kpi-sub" id="kpiMoneySub">—</div>
+      </div>
+
+      <div class="card">
+        <div class="kpi-title">Estrato disponible</div>
+        <div class="kpi-val" id="kpiEstrato">—</div>
+        <div class="kpi-sub">% con Estrato</div>
+      </div>
+    </section>
+
+    <section class="two-col">
+      <div class="card">
+        <div class="panel-title">
+          <h2>Mapa de cuadrantes (penetración vs potencial)</h2>
+          <span class="chip" id="thresholdChip">Umbrales: —</span>
+        </div>
+
+        <div class="scatter-wrap" id="scatterWrap">
+          <canvas id="scatterCanvas"></canvas>
+          <svg id="scatterSvg"></svg>
+          <div class="tooltip" id="tooltip"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="panel-title">
+          <h2>Distribución por cuadrante</h2>
+          <span class="chip" id="donutChip">Q1–Q4</span>
+        </div>
+        <div id="donut"></div>
+      </div>
+    </section>
+
+    <section class="table-wrap">
+      <div class="table-top">
+        <div class="left">
+          <span class="chip">Listado de empresas</span>
+          <span class="muted" id="tableHint">Click para ver detalle</span>
+        </div>
+        <div class="pager">
+          <button class="btn secondary" id="resetBtn" title="Reinicia filtros y selección">Reset</button>
+          <button class="btn" id="downloadBtn" title="Descarga el dataset filtrado como CSV (en navegador)">Descargar filtrado</button>
+        </div>
+      </div>
+
+      <div style="max-height: 520px; overflow:auto;">
+        <table class="table">
+          <thead>
+            <tr>
+              <th data-col="empresa">Empresa</th>
+              <th data-col="quadrant">Cuadrante</th>
+              <th data-col="cpc" class="right">CPC</th>
+              <th data-col="x" class="right">X</th>
+              <th data-col="y" class="right">Y</th>
+              <th data-col="estrato">Estrato</th>
+              <th data-col="opps" class="right">Opps</th>
+              <th data-col="ultima" class="right">Últ. compra</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+
+      <div class="pagination">
+        <div class="info" id="pageInfo">—</div>
+        <div class="pager">
+          <button class="btn secondary" id="prevBtn">Anterior</button>
+          <button class="btn secondary" id="nextBtn">Siguiente</button>
+          <select id="pageSize">
+            <option value="25">25 / pág</option>
+            <option value="50" selected>50 / pág</option>
+            <option value="100">100 / pág</option>
+            <option value="200">200 / pág</option>
+          </select>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Drawer -->
+  <div id="backdrop" class="drawer-backdrop"></div>
+  <aside id="drawer" class="drawer" aria-hidden="true">
+    <div class="drawer-head">
+      <div class="drawer-title">
+        <div class="name" id="dName">—</div>
+        <div class="meta">
+          <span class="tag" id="dQuadrant">—</span>
+          <span class="tag" id="dCpc">CPC: —</span>
+        </div>
+      </div>
+      <button class="xbtn" id="closeDrawer" title="Cerrar">✕</button>
+    </div>
+    <div class="drawer-body">
+      <div class="block">
+        <h3>Detalle</h3>
+        <div class="kv" id="dKv"></div>
+      </div>
+
+      <div class="block">
+        <h3>Recomendación (máx 2 bullets)</h3>
+        <ul class="bullets" id="dReco"></ul>
+      </div>
+
+      <div class="block">
+        <h3>Contexto del cuadrante</h3>
+        <ul class="bullets" id="dQuadBullets"></ul>
+      </div>
+    </div>
+    <div class="drawer-foot">
+      <button class="btn secondary" id="centerBtn" title="Centrar punto en el mapa">Centrar en mapa</button>
+      <button class="btn" id="copyBtn" title="Copiar resumen al portapapeles">Copiar resumen</button>
+    </div>
+  </aside>
+
+  <script>
+    // =========================
+    // Boot
+    // =========================
+    const CSV_FILE = "deduped_output_enriched_denue_scored_segmented.csv";
+
+    const els = {
+      updatedText: document.getElementById("updatedText"),
+      notice: document.getElementById("notice"),
+      searchInput: document.getElementById("searchInput"),
+      xSelect: document.getElementById("xSelect"),
+      ySelect: document.getElementById("ySelect"),
+      toggleSwitch: document.getElementById("toggleSwitch"),
+      thresholdChip: document.getElementById("thresholdChip"),
+
+      kpiTotal: document.getElementById("kpiTotal"),
+      kpiTotalSub: document.getElementById("kpiTotalSub"),
+      kpiCpcAvg: document.getElementById("kpiCpcAvg"),
+      kpiOpps: document.getElementById("kpiOpps"),
+      kpiOppsSub: document.getElementById("kpiOppsSub"),
+      kpiMoneyTitle: document.getElementById("kpiMoneyTitle"),
+      kpiMoney: document.getElementById("kpiMoney"),
+      kpiMoneySub: document.getElementById("kpiMoneySub"),
+      kpiEstrato: document.getElementById("kpiEstrato"),
+
+      tbody: document.getElementById("tbody"),
+      pageInfo: document.getElementById("pageInfo"),
+      prevBtn: document.getElementById("prevBtn"),
+      nextBtn: document.getElementById("nextBtn"),
+      pageSize: document.getElementById("pageSize"),
+
+      resetBtn: document.getElementById("resetBtn"),
+      downloadBtn: document.getElementById("downloadBtn"),
+
+      scatterWrap: document.getElementById("scatterWrap"),
+      scatterCanvas: document.getElementById("scatterCanvas"),
+      scatterSvg: document.getElementById("scatterSvg"),
+      tooltip: document.getElementById("tooltip"),
+
+      donut: document.getElementById("donut"),
+
+      backdrop: document.getElementById("backdrop"),
+      drawer: document.getElementById("drawer"),
+      closeDrawer: document.getElementById("closeDrawer"),
+      dName: document.getElementById("dName"),
+      dQuadrant: document.getElementById("dQuadrant"),
+      dCpc: document.getElementById("dCpc"),
+      dKv: document.getElementById("dKv"),
+      dReco: document.getElementById("dReco"),
+      dQuadBullets: document.getElementById("dQuadBullets"),
+      centerBtn: document.getElementById("centerBtn"),
+      copyBtn: document.getElementById("copyBtn"),
+    };
+
+    els.updatedText.textContent = "Actualizado: " + new Date().toLocaleString();
+
+    // Google Charts init
+    google.charts.load("current", { packages: ["corechart"] });
+
+    // =========================
+    // State
+    // =========================
+    let rawRows = [];
+    let mapped = [];       // normalized objects
+    let filtered = [];     // filtered by search
+    let selected = null;   // selected record
+
+    let useDynamicThreshold = true;
+
+    // Table state
+    let sortKey = "cpc";   // default sort by CPC desc
+    let sortDir = "desc";
+    let page = 1;
+
+    // Thresholds (fixed/global)
+    let fixed = { x: null, y: null };
+
+    // Scatter (canvas) cache for hit testing
+    let scatterPoints = []; // {id, xPx, yPx, r, rec}
+    let scatterViewport = { w: 0, h: 0, pad: { l: 52, r: 18, t: 18, b: 44 } };
+
+    // =========================
+    // Column Heuristics
+    // =========================
+    const candidates = {
+      empresa: ["Empresa","empresa","Name","name","Razon_social__c","Razon social","Razon Social","razon_social","razon social"],
+      cpc: ["CPC_0_100","CPC","cpc","Cpc","cpc_0_100"],
+      ventasNorm: ["Ventas_norm","ventas_norm"],
+      importeNorm: ["Importe_norm","importe_norm"],
+      oppsNorm: ["Opps_norm","opps_norm"],
+      recencyNorm: ["Recency_norm","recency_norm"],
+      ventasRaw: ["Total_de_ventas_acumuladas__c","Total_de_ventas_acumuladas","total_ventas","ventas_acumuladas"],
+      importeRaw: ["Importe_total_de_ventas__c","Importe_total_de_ventas","importe_total","monto_total"],
+      oppsRaw: ["Oportunidades_abiertas__c","Oportunidades_abiertas","opps_abiertas","oportunidades"],
+      ultimaCompra: ["Ultima_fecha_de_compra__c","Ultima_fecha_de_compra","ultima_compra","Última compra","Ultima compra"],
+      estratoLabel: ["Estrato_sum_denue","Estrato","estrato","Estrato_sum","Estrato_denue"],
+      estratoNorm: ["Estrato_norm","estrato_norm"],
+      // Optional, if you ever add explicit Penetración/Potencial
+      penetracion: ["Penetracion","penetracion","Penetración"],
+      potencial: ["Potencial","potencial"],
+      quadrant: ["Cuadrante_code","Cuadrante_Estrategico","Cuadrante","quadrant"],
+      strategy: ["Estrategia_Comercial_Sugerida","Estrategia","strategy"],
+      characteristics: ["Caracteristicas_Cuadrante","Caracteristicas","caracteristicas"],
+      penCut: ["Penetracion_cut_P60","Penetracion_cut","pen_cut"],
+      potCut: ["Potencial_cut_P70","Potencial_cut","pot_cut"],
+    };
+
+    function findColumn(headers, list){
+      const lower = new Map(headers.map(h => [String(h).toLowerCase(), h]));
+      // exact
+      for (const k of list){
+        const hit = lower.get(String(k).toLowerCase());
+        if (hit) return hit;
+      }
+      // contains
+      for (const h of headers){
+        const hl = String(h).toLowerCase();
+        for (const k of list){
+          if (hl.includes(String(k).toLowerCase())) return h;
+        }
+      }
+      return null;
+    }
+
+    // =========================
+    // Utilities
+    // =========================
+    const fmt = {
+      int: (n) => (Number.isFinite(n) ? n.toLocaleString("es-MX") : "—"),
+      money: (n) => (Number.isFinite(n) ? n.toLocaleString("es-MX",{style:"currency",currency:"MXN",maximumFractionDigits:0}) : "—"),
+      pct1: (n) => (Number.isFinite(n) ? (n*100).toFixed(1) + "%" : "—"),
+      num2: (n) => (Number.isFinite(n) ? n.toFixed(2) : "—"),
+      cpc: (n) => (Number.isFinite(n) ? (n).toFixed(1) : "—"),
+      date: (s) => {
+        if (!s) return "—";
+        const d = new Date(s);
+        if (isNaN(d.getTime())) return String(s);
+        return d.toLocaleDateString("es-MX");
+      }
+    };
+
+    function clamp(v, a, b){ return Math.max(a, Math.min(b, v)); }
+
+    function debounce(fn, ms){
+      let t = null;
+      return (...args) => {
+        clearTimeout(t);
+        t = setTimeout(() => fn(...args), ms);
+      };
+    }
+
+    function safeNum(x){
+      if (x === null || x === undefined) return NaN;
+      const s = String(x).trim();
+      if (!s || s.toLowerCase() === "nan" || s.toLowerCase() === "null") return NaN;
+      // strip currency and commas
+      const cleaned = s.replace(/,/g,"").replace(/[^\d.\-]/g,"");
+      const n = Number(cleaned);
+      return Number.isFinite(n) ? n : NaN;
+    }
+
+    function toUnit01FromMaybeCPC(n){
+      // If CPC is 0–1 keep, if 0–100 convert
+      if (!Number.isFinite(n)) return 0;
+      if (n <= 1.2) return clamp(n,0,1);
+      return clamp(n/100,0,1);
+    }
+
+    function ensureNotice(msg){
+      els.notice.style.display = msg ? "block" : "none";
+      els.notice.textContent = msg || "";
+    }
+
+    // =========================
+    // Quadrants + micro reco
+    // =========================
+    const quadrantMeta = {
+      Q1: {
+        label: "Q1: Alto potencial + Alta penetración (KAM / expansión)",
+        bullets: [
+          "Cliente probado y grande: foco en expansión de portafolio y blindaje.",
+          "Movida: bundles, upsell consultivo y revisión ejecutiva trimestral."
+        ],
+        reco: [
+          "Prioriza reunión ejecutiva y plan 90 días (expansión multi-producto).",
+          "Cierra huecos evidentes: 1–2 ofertas de alto impacto, sin dispersarte."
+        ]
+      },
+      Q2: {
+        label: "Q2: Alto potencial + Baja penetración (Crecimiento / hunting)",
+        bullets: [
+          "Cuenta grande sub-penetrada: oro si encuentras el “producto ancla”.",
+          "Movida: piloto corto + caso de uso por industria + cadencia firme."
+        ],
+        reco: [
+          "Entra con producto ancla (piloto) y define siguiente mejor producto.",
+          "Si hay opps abiertas: acelera cierre (timing manda)."
+        ]
+      },
+      Q3: {
+        label: "Q3: Bajo potencial + Alta penetración (Retención eficiente)",
+        bullets: [
+          "Cliente activo con techo: cuidar margen y costo de servir.",
+          "Movida: retención, servicio y cross-sell selectivo (máx 1)."
+        ],
+        reco: [
+          "Automatiza follow-ups y busca 1 complemento relevante (no más).",
+          "Optimiza costos: procesos, renovación y servicio proactivo."
+        ]
+      },
+      Q4: {
+        label: "Q4: Bajo potencial + Baja penetración (Exploración / automatizado)",
+        bullets: [
+          "Relación débil y tamaño bajo: no gastar “horas humanas” aquí.",
+          "Movida: nurturing automatizado hasta que aparezca señal."
+        ],
+        reco: [
+          "Activa journey automatizado y monitorea señales (opps/recency).",
+          "Reclasifica mensualmente: si sube señal, escala a Q2/Q3."
+        ]
+      }
+    };
+
+    function computeQuadrant(x, y, xCut, yCut){
+      const penHigh = x >= xCut;
+      const potHigh = y >= yCut;
+      if (penHigh && potHigh) return "Q1";
+      if (!penHigh && potHigh) return "Q2";
+      if (penHigh && !potHigh) return "Q3";
+      return "Q4";
+    }
+
+    // =========================
+    // Load CSV
+    // =========================
+    async function loadCSV(){
+      try{
+        const resp = await fetch(CSV_FILE, { cache: "no-store" });
+        if (!resp.ok) throw new Error(`No pude cargar ${CSV_FILE} (HTTP ${resp.status}).`);
+        const text = await resp.text();
+
+        const parsed = Papa.parse(text, {
+          header: true,
+          skipEmptyLines: true,
+          dynamicTyping: false
+        });
+
+        if (parsed.errors?.length){
+          console.warn(parsed.errors);
+        }
+
+        rawRows = parsed.data || [];
+        if (!rawRows.length) throw new Error("CSV sin filas (o parse falló).");
+
+        init(rawRows);
+      }catch(err){
+        console.error(err);
+        ensureNotice(
+          "No pude cargar el CSV. Tip: en GitHub Pages funciona. En local (file://) el fetch puede fallar por CORS. " +
+          "Sube index.html + CSV al mismo repo y abre la URL publicada."
+        );
+      }
+    }
+
+    // =========================
+    // Init + Mapping
+    // =========================
+    function init(rows){
+      const headers = Object.keys(rows[0] || {});
+      const col = {};
+      for (const [k, list] of Object.entries(candidates)){
+        col[k] = findColumn(headers, list);
+      }
+
+      // Build available metric choices for X and Y
+      const xOptions = [];
+      const yOptions = [];
+
+      // X: Penetración or Score_Base or Ventas_norm
+      const xPen = col.penetracion;
+      const xScoreBase = findColumn(headers, ["Score_Base"]);
+      const xVentasNorm = col.ventasNorm;
+
+      if (xPen) xOptions.push({ key: "penetracion", label: `Penetración (${xPen})`, col: xPen, scaleHint:"unit" });
+      if (xScoreBase) xOptions.push({ key: "score_base", label: `Score_Base (${xScoreBase})`, col: xScoreBase, scaleHint:"unit" });
+      if (xVentasNorm) xOptions.push({ key: "ventas_norm", label: `Ventas_norm (${xVentasNorm})`, col: xVentasNorm, scaleHint:"unit" });
+
+      // fallback if nothing
+      if (!xOptions.length){
+        xOptions.push({ key: "x_fallback", label: "X (proxy: 0)", col: null, scaleHint:"unit" });
+      }
+
+      // Y: Potencial or Estrato_norm or Estrato_sum_denue (converted)
+      const yPot = col.potencial;
+      const yEstrNorm = col.estratoNorm;
+      const yEstrLabel = col.estratoLabel;
+
+      if (yPot) yOptions.push({ key: "potencial", label: `Potencial (${yPot})`, col: yPot, scaleHint:"unit" });
+      if (yEstrNorm) yOptions.push({ key: "estrato_norm", label: `Estrato_norm (${yEstrNorm})`, col: yEstrNorm, scaleHint:"unit" });
+      if (yEstrLabel) yOptions.push({ key: "estrato_label", label: `Estrato_sum_denue (${yEstrLabel})`, col: yEstrLabel, scaleHint:"estratoLabel" });
+
+      if (!yOptions.length){
+        yOptions.push({ key: "y_fallback", label: "Y (proxy: 0)", col: null, scaleHint:"unit" });
+      }
+
+      // Fill selects
+      els.xSelect.innerHTML = xOptions.map((o,i)=>`<option value="${i}">${o.label}</option>`).join("");
+      els.ySelect.innerHTML = yOptions.map((o,i)=>`<option value="${i}">${o.label}</option>`).join("");
+
+      // choose default: Score_Base if exists else Penetracion else Ventas_norm
+      const defaultXIndex = Math.max(0, xOptions.findIndex(o => o.key === "score_base"));
+      els.xSelect.value = String(defaultXIndex >= 0 ? defaultXIndex : 0);
+
+      // choose default: Estrato_norm if exists else Potencial else Estrato_label
+      const defaultYIndex = Math.max(0, yOptions.findIndex(o => o.key === "estrato_norm"));
+      els.ySelect.value = String(defaultYIndex >= 0 ? defaultYIndex : 0);
+
+      // Proxy notices
+      const proxyMsgs = [];
+      if (!xPen && !xScoreBase && xVentasNorm){
+        proxyMsgs.push("X usa proxy Ventas_norm (no encontré Penetración/Score_Base).");
+      }
+      if (!yPot && !yEstrNorm && yEstrLabel){
+        proxyMsgs.push("Y usa proxy Estrato_sum_denue (convertido a escala 0–1).");
+      }
+      if (proxyMsgs.length) ensureNotice(proxyMsgs.join(" "));
+
+      // Map rows into normalized objects
+      const empresaCol = col.empresa || headers[0];
+      const cpcCol = col.cpc;
+
+      // Determine if there are raw amount columns for KPI
+      const importeRawCol = col.importeRaw;
+      const ventasRawCol = col.ventasRaw;
+
+      // For opportunities (raw or norm)
+      const oppsRawCol = col.oppsRaw;
+      const oppsNormCol = col.oppsNorm;
+
+      // For last purchase
+      const ultimaCol = col.ultimaCompra;
+
+      // Quadrant code (from file) optional
+      const quadrantCol = findColumn(headers, ["Cuadrante_code"]);
+      const strategyCol = col.strategy;
+      const charCol = col.characteristics;
+
+      // Cuts (if present)
+      const penCutCol = col.penCut;
+      const potCutCol = col.potCut;
+
+      mapped = rows.map((r, idx) => {
+        const empresa = String(r[empresaCol] ?? "").trim() || `(Sin nombre ${idx+1})`;
+
+        // CPC: prefer CPC_0_100 if present; else CPC
+        let cpcRaw = NaN;
+        if (cpcCol) cpcRaw = safeNum(r[cpcCol]);
+
+        // If CPC missing, approximate from norms (robust-ish) or set 0
+        // Approx: average of available norms *100
+        let cpc01 = toUnit01FromMaybeCPC(cpcRaw);
+        let cpc100 = Number.isFinite(cpcRaw)
+          ? (cpcRaw <= 1.2 ? cpcRaw * 100 : cpcRaw)
+          : NaN;
+
+        if (!Number.isFinite(cpc100)){
+          const vn = safeNum(r[col.ventasNorm]);
+          const inorm = safeNum(r[col.importeNorm]);
+          const on = safeNum(r[col.oppsNorm]);
+          const rn = safeNum(r[col.recencyNorm]);
+          const parts = [vn, inorm, on, rn].filter(Number.isFinite);
+          const approx = parts.length ? (parts.reduce((a,b)=>a+b,0)/parts.length) : 0;
+          cpc01 = clamp(approx, 0, 1);
+          cpc100 = cpc01 * 100;
+        } else {
+          cpc01 = clamp(cpc100 / 100, 0, 1);
+        }
+
+        const ventasRaw = safeNum(r[ventasRawCol]);
+        const importeRaw = safeNum(r[importeRawCol]);
+        const oppsRaw = safeNum(r[oppsRawCol]);
+        const oppsNorm = safeNum(r[oppsNormCol]);
+
+        const ultima = ultimaCol ? r[ultimaCol] : "";
+
+        const estratoLabel = col.estratoLabel ? String(r[col.estratoLabel] ?? "").trim() : "";
+        const estratoNorm = col.estratoNorm ? safeNum(r[col.estratoNorm]) : NaN;
+
+        const obj = {
+          id: idx,
+          empresa,
+          raw: r,
+          cpc01,
+          cpc100,
+          ventasRaw,
+          importeRaw,
+          oppsRaw,
+          oppsNorm,
+          ultima,
+          estratoLabel,
+          estratoNorm,
+
+          quadrantFromFile: quadrantCol ? String(r[quadrantCol] ?? "").trim() : "",
+          strategyFromFile: strategyCol ? String(r[strategyCol] ?? "").trim() : "",
+          characteristicsFromFile: charCol ? String(r[charCol] ?? "").trim() : "",
+
+          penCutFromFile: penCutCol ? safeNum(r[penCutCol]) : NaN,
+          potCutFromFile: potCutCol ? safeNum(r[potCutCol]) : NaN,
+        };
+        return obj;
+      });
+
+      // Compute fixed thresholds:
+      // Prefer file-provided cuts if present and valid (same across rows), else global medians on chosen metrics
+      // We'll set fixed later after we know chosen X/Y metrics; for now keep placeholders.
+
+      // Hooks
+      els.toggleSwitch.classList.toggle("on", useDynamicThreshold);
+      els.toggleSwitch.addEventListener("click", () => {
+        useDynamicThreshold = !useDynamicThreshold;
+        els.toggleSwitch.classList.toggle("on", useDynamicThreshold);
+        renderAll();
+      });
+
+      els.xSelect.addEventListener("change", () => { page = 1; renderAll(); });
+      els.ySelect.addEventListener("change", () => { page = 1; renderAll(); });
+
+      els.searchInput.addEventListener("input", debounce(() => {
+        page = 1;
+        applyFilter();
+      }, 280));
+
+      // Table sort
+      document.querySelectorAll("thead th").forEach(th => {
+        th.addEventListener("click", () => {
+          const colKey = th.dataset.col;
+          if (!colKey) return;
+          if (sortKey === colKey) sortDir = (sortDir === "desc" ? "asc" : "desc");
+          else { sortKey = colKey; sortDir = (colKey === "empresa" ? "asc" : "desc"); }
+          renderTable();
+        });
+      });
+
+      els.prevBtn.addEventListener("click", () => { page = Math.max(1, page-1); renderTable(); });
+      els.nextBtn.addEventListener("click", () => { page = page+1; renderTable(); });
+
+      els.pageSize.addEventListener("change", () => { page = 1; renderTable(); });
+
+      els.resetBtn.addEventListener("click", () => {
+        els.searchInput.value = "";
+        selected = null;
+        closeDrawer();
+        page = 1;
+        applyFilter(true);
+      });
+
+      els.downloadBtn.addEventListener("click", () => downloadFilteredCSV());
+
+      // Drawer events
+      els.backdrop.addEventListener("click", closeDrawer);
+      els.closeDrawer.addEventListener("click", closeDrawer);
+      els.centerBtn.addEventListener("click", () => {
+        if (selected) centerOnSelected();
+      });
+      els.copyBtn.addEventListener("click", () => {
+        if (!selected) return;
+        const q = selected.qComputed || "—";
+        const x = selected.xVal, y = selected.yVal;
+        const text =
+`Empresa: ${selected.empresa}
+CPC: ${selected.cpc100.toFixed(1)}
+Cuadrante: ${quadrantMeta[q]?.label || q}
+X (${selected.xLabel}): ${Number.isFinite(x) ? x.toFixed(3) : "—"}
+Y (${selected.yLabel}): ${Number.isFinite(y) ? y.toFixed(3) : "—"}
+Estrato: ${selected.estratoLabel || "—"}
+Última compra: ${fmt.date(selected.ultima)}
+Recomendación:
+- ${(quadrantMeta[q]?.reco?.[0] || "").trim()}
+- ${(quadrantMeta[q]?.reco?.[1] || "").trim()}`;
+        navigator.clipboard?.writeText(text);
+      });
+
+      // Scatter events
+      setupScatterEvents();
+
+      // First filter/render
+      applyFilter(true);
+
+      // KPI money title
+      if (importeRawCol) {
+        els.kpiMoneyTitle.textContent = "Importe total";
+        els.kpiMoneySub.textContent = `Sumatoria de ${importeRawCol}`;
+      } else if (ventasRawCol) {
+        els.kpiMoneyTitle.textContent = "# ventas acumuladas";
+        els.kpiMoneySub.textContent = `Sumatoria de ${ventasRawCol}`;
+      } else {
+        els.kpiMoneyTitle.textContent = "Actividad";
+        els.kpiMoneySub.textContent = "No hay columnas crudas; usando CPC como proxy";
+      }
+    }
+
+    // =========================
+    // Filter
+    // =========================
+    function applyFilter(isFirst=false){
+      const q = (els.searchInput.value || "").trim().toLowerCase();
+      if (!q) filtered = mapped.slice();
+      else filtered = mapped.filter(d => d.empresa.toLowerCase().includes(q));
+
+      renderAll();
+
+      if (isFirst){
+        // On first render, ensure google chart is ready
+        google.charts.setOnLoadCallback(() => renderDonut());
+      }
+    }
+
+    function getMetricConfig(){
+      const xi = Number(els.xSelect.value);
+      const yi = Number(els.ySelect.value);
+
+      const xText = els.xSelect.options[xi]?.textContent || "X";
+      const yText = els.ySelect.options[yi]?.textContent || "Y";
+
+      // Parse "Label (col)" to extract the raw column name we chose
+      const xCol = (xText.match(/\((.+)\)$/) || [])[1] || null;
+      const yCol = (yText.match(/\((.+)\)$/) || [])[1] || null;
+
+      const xKey = els.xSelect.options[xi]?.textContent.includes("Estrato_sum_denue") ? "estrato_label" : null;
+
+      return { xCol, yCol, xLabel: xText.replace(/\s*\(.+\)\s*$/,""), yLabel: yText.replace(/\s*\(.+\)\s*$/,"") };
+    }
+
+    // Convert estrato label -> approx 0..1
+    function estratoLabelToUnit(s){
+      if (!s) return 0;
+      const t = String(s).toLowerCase().replace("más","mas");
+      if (t.includes("0 a 5") || t.includes("0-5")) return 0.2;
+      if (t.includes("6 a 10") || t.includes("6-10")) return 0.3;
+      if (t.includes("11 a 30") || t.includes("11-30")) return 0.5;
+      if (t.includes("31 a 50") || t.includes("31-50")) return 0.6;
+      if (t.includes("51 a 100") || t.includes("51-100")) return 0.7;
+      if (t.includes("101 a 250") || t.includes("101-250")) return 0.8;
+      if (t.includes("251")) return 0.9; // DENUE "251 y más"
+      // fallback: extract max number
+      const nums = t.match(/\d+/g)?.map(n=>Number(n)).filter(Number.isFinite) || [];
+      const m = nums.length ? Math.max(...nums) : 0;
+      if (m <= 5) return 0.2;
+      if (m <= 10) return 0.3;
+      if (m <= 30) return 0.5;
+      if (m <= 50) return 0.6;
+      if (m <= 100) return 0.7;
+      if (m <= 250) return 0.8;
+      if (m <= 500) return 0.9;
+      return 1.0;
+    }
+
+    // =========================
+    // Render Pipeline
+    // =========================
+    function renderAll(){
+      renderKpis();
+      renderScatter();
+      renderDonut();
+      renderTable();
+    }
+
+    function renderKpis(){
+      const n = filtered.length;
+      const totalAll = mapped.length;
+
+      // avg CPC
+      const cpcAvg = n ? filtered.reduce((a,d)=>a+d.cpc100,0) / n : 0;
+
+      // opps > 0 (prefer raw, else norm)
+      let oppCount = 0;
+      for (const d of filtered){
+        const o = Number.isFinite(d.oppsRaw) ? d.oppsRaw : (Number.isFinite(d.oppsNorm) ? d.oppsNorm : 0);
+        if (o > 0) oppCount++;
+      }
+
+      // money: importe sum else ventas sum else 0
+      let money = NaN;
+      let moneyMode = "importe";
+      const hasImporte = filtered.some(d => Number.isFinite(d.importeRaw));
+      const hasVentas = filtered.some(d => Number.isFinite(d.ventasRaw));
+      if (hasImporte){
+        money = filtered.reduce((a,d)=>a + (Number.isFinite(d.importeRaw) ? d.importeRaw : 0), 0);
+        moneyMode = "importe";
+      } else if (hasVentas){
+        money = filtered.reduce((a,d)=>a + (Number.isFinite(d.ventasRaw) ? d.ventasRaw : 0), 0);
+        moneyMode = "ventas";
+      } else {
+        money = NaN;
+        moneyMode = "none";
+      }
+
+      // % with estrato
+      const estrCount = filtered.reduce((a,d)=> a + ((d.estratoLabel && d.estratoLabel.length) || (Number.isFinite(d.estratoNorm) && d.estratoNorm>0) ? 1 : 0), 0);
+      const estrPct = n ? estrCount / n : 0;
+
+      els.kpiTotal.textContent = fmt.int(n);
+      els.kpiTotalSub.textContent = `de ${fmt.int(totalAll)} totales`;
+
+      els.kpiCpcAvg.textContent = fmt.cpc(cpcAvg);
+
+      els.kpiOpps.textContent = fmt.int(oppCount);
+      els.kpiOppsSub.textContent = `${n ? (oppCount/n*100).toFixed(1) : "0.0"}% con opps`;
+
+      if (moneyMode === "importe"){
+        els.kpiMoney.textContent = fmt.money(money);
+      } else if (moneyMode === "ventas"){
+        els.kpiMoney.textContent = fmt.int(money);
+      } else {
+        els.kpiMoney.textContent = "—";
+      }
+
+      els.kpiEstrato.textContent = (estrPct*100).toFixed(1) + "%";
+    }
+
+    // =========================
+    // Scatter: canvas for points, svg for axes/labels
+    // =========================
+    function renderScatter(){
+      const { xCol, yCol, xLabel, yLabel } = getMetricConfig();
+
+      // Build x/y values per record using chosen columns; if missing, fallback to 0
+      // Special case: if Y is Estrato_sum_denue label, convert.
+      const vals = [];
+      for (const d of filtered){
+        let x = NaN, y = NaN;
+
+        if (xCol) x = safeNum(d.raw[xCol]);
+        else {
+          // fallback: try Score_Base if present
+          x = safeNum(d.raw["Score_Base"]);
+        }
+
+        if (yCol) {
+          if (yCol.toLowerCase().includes("estrato") && typeof d.raw[yCol] === "string" && !Number.isFinite(safeNum(d.raw[yCol]))){
+            y = estratoLabelToUnit(d.raw[yCol]);
+          } else {
+            y = safeNum(d.raw[yCol]);
+            if (!Number.isFinite(y) && d.estratoLabel && yCol.toLowerCase().includes("estrato")) {
+              y = estratoLabelToUnit(d.estratoLabel);
+            }
+          }
+        } else {
+          y = Number.isFinite(d.estratoNorm) ? d.estratoNorm : (d.estratoLabel ? estratoLabelToUnit(d.estratoLabel) : 0);
+        }
+
+        // If values look like 0–100, scale to 0–1 for plotting
+        if (Number.isFinite(x) && x > 1.2) x = x / 100;
+        if (Number.isFinite(y) && y > 1.2) y = y / 100;
+
+        x = Number.isFinite(x) ? clamp(x, 0, 1) : 0;
+        y = Number.isFinite(y) ? clamp(y, 0, 1) : 0;
+
+        vals.push({ d, x, y });
+      }
+
+      // Determine thresholds
+      const xArr = vals.map(v=>v.x).sort((a,b)=>a-b);
+      const yArr = vals.map(v=>v.y).sort((a,b)=>a-b);
+
+      const median = (arr) => arr.length ? arr[Math.floor(arr.length/2)] : 0.5;
+
+      // fixed thresholds: compute once per metric selection (global on mapped) unless file cuts exist
+      if (fixed.x === null || fixed.y === null || fixed.xKey !== xCol || fixed.yKey !== yCol){
+        // Prefer file cuts if valid and consistent for chosen axis:
+        // If x axis is Score_Base and there is Penetracion_cut_P60, use its median value from mapped if present.
+        // Otherwise global median over mapped.
+        const xGlobal = getGlobalAxisValues(xCol, xLabel, "x");
+        const yGlobal = getGlobalAxisValues(yCol, yLabel, "y");
+
+        fixed = {
+          x: xGlobal.threshold,
+          y: yGlobal.threshold,
+          xKey: xCol,
+          yKey: yCol
+        };
+      }
+
+      const xCut = useDynamicThreshold ? median(xArr) : fixed.x;
+      const yCut = useDynamicThreshold ? median(yArr) : fixed.y;
+
+      els.thresholdChip.textContent = `Umbrales: X=${xCut.toFixed(2)} | Y=${yCut.toFixed(2)} (${useDynamicThreshold ? "dinámico" : "fijo"})`;
+
+      // Update computed quadrant + store x/y for table/drawer
+      for (const v of vals){
+        const q = computeQuadrant(v.x, v.y, xCut, yCut);
+        v.d.qComputed = q;
+        v.d.xVal = v.x;
+        v.d.yVal = v.y;
+        v.d.xLabel = xLabel;
+        v.d.yLabel = yLabel;
+      }
+
+      // Plot
+      drawScatter(vals, xCut, yCut, xLabel, yLabel);
+    }
+
+    function getGlobalAxisValues(axisCol, axisLabel, which){
+      // Build values from full mapped dataset with selected axis
+      const arr = [];
+      for (const d of mapped){
+        let v = NaN;
+
+        if (axisCol){
+          if (String(axisCol).toLowerCase().includes("estrato") && typeof d.raw[axisCol] === "string" && !Number.isFinite(safeNum(d.raw[axisCol]))){
+            v = estratoLabelToUnit(d.raw[axisCol]);
+          } else {
+            v = safeNum(d.raw[axisCol]);
+            if (!Number.isFinite(v) && d.estratoLabel && String(axisCol).toLowerCase().includes("estrato")){
+              v = estratoLabelToUnit(d.estratoLabel);
+            }
+          }
+        } else {
+          // fallback: Score_Base for X, Estrato_norm/label for Y
+          if (which === "x") v = safeNum(d.raw["Score_Base"]);
+          else v = Number.isFinite(d.estratoNorm) ? d.estratoNorm : (d.estratoLabel ? estratoLabelToUnit(d.estratoLabel) : 0);
+        }
+
+        if (Number.isFinite(v) && v > 1.2) v = v / 100;
+        v = Number.isFinite(v) ? clamp(v,0,1) : 0;
+        arr.push(v);
+      }
+      arr.sort((a,b)=>a-b);
+      const threshold = arr.length ? arr[Math.floor(arr.length/2)] : 0.5;
+      return { threshold };
+    }
+
+    function resizeScatterCanvas(){
+      const rect = els.scatterWrap.getBoundingClientRect();
+      const dpr = Math.max(1, Math.floor(window.devicePixelRatio || 1));
+      els.scatterCanvas.width = Math.floor(rect.width * dpr);
+      els.scatterCanvas.height = Math.floor(rect.height * dpr);
+      els.scatterCanvas.style.width = rect.width + "px";
+      els.scatterCanvas.style.height = rect.height + "px";
+      scatterViewport.w = rect.width;
+      scatterViewport.h = rect.height;
+
+      // SVG
+      els.scatterSvg.setAttribute("viewBox", `0 0 ${rect.width} ${rect.height}`);
+      els.scatterSvg.setAttribute("width", rect.width);
+      els.scatterSvg.setAttribute("height", rect.height);
+
+      return { rect, dpr };
+    }
+
+    function drawScatter(vals, xCut, yCut, xLabel, yLabel){
+      const { rect, dpr } = resizeScatterCanvas();
+      const ctx = els.scatterCanvas.getContext("2d");
+      ctx.setTransform(dpr,0,0,dpr,0,0);
+      ctx.clearRect(0,0,rect.width,rect.height);
+
+      // padding
+      const pad = scatterViewport.pad;
+      const w = rect.width, h = rect.height;
+      const innerW = w - pad.l - pad.r;
+      const innerH = h - pad.t - pad.b;
+
+      // scales (0..1)
+      const xScale = (x) => pad.l + x * innerW;
+      const yScale = (y) => pad.t + (1-y) * innerH;
+
+      // Background quadrant shading (very subtle)
+      ctx.fillStyle = "rgba(11,42,74,0.02)";
+      ctx.fillRect(pad.l, pad.t, innerW, innerH);
+
+      // Quadrant split lines
+      const xLine = xScale(xCut);
+      const yLine = yScale(yCut);
+      ctx.strokeStyle = "rgba(11,42,74,0.18)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(xLine, pad.t);
+      ctx.lineTo(xLine, h - pad.b);
+      ctx.moveTo(pad.l, yLine);
+      ctx.lineTo(w - pad.r, yLine);
+      ctx.stroke();
+
+      // Points
+      scatterPoints = [];
+
+      // radius mapping by CPC
+      const rScale = (cpc01) => 3 + (cpc01 * 10); // 3..13
+
+      for (const v of vals){
+        const d = v.d;
+        const x = xScale(v.x);
+        const y = yScale(v.y);
+
+        const r = rScale(d.cpc01);
+
+        // color by quadrant
+        const q = d.qComputed || "Q4";
+        let fill = "rgba(11,42,74,0.25)";
+        if (q === "Q1") fill = "rgba(14,165,233,0.35)";
+        if (q === "Q2") fill = "rgba(245,158,11,0.35)";
+        if (q === "Q3") fill = "rgba(11,42,74,0.28)";
+        if (q === "Q4") fill = "rgba(148,163,184,0.35)";
+
+        // draw
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI*2);
+        ctx.fillStyle = fill;
+        ctx.fill();
+
+        // store for hit test
+        scatterPoints.push({ id: d.id, xPx: x, yPx: y, r, rec: d });
+      }
+
+      // Highlight selected
+      if (selected){
+        const hit = scatterPoints.find(p => p.id === selected.id);
+        if (hit){
+          ctx.beginPath();
+          ctx.arc(hit.xPx, hit.yPx, hit.r + 2.5, 0, Math.PI*2);
+          ctx.strokeStyle = "rgba(11,42,74,0.95)";
+          ctx.lineWidth = 2.2;
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(hit.xPx, hit.yPx, hit.r, 0, Math.PI*2);
+          ctx.fillStyle = "rgba(11,42,74,0.55)";
+          ctx.fill();
+        }
+      }
+
+      // Axes (SVG)
+      const svg = d3.select(els.scatterSvg);
+      svg.selectAll("*").remove();
+
+      const axisGroup = svg.append("g");
+
+      // axis lines
+      axisGroup.append("line")
+        .attr("x1", pad.l).attr("x2", w - pad.r)
+        .attr("y1", h - pad.b).attr("y2", h - pad.b)
+        .attr("stroke", "rgba(15,23,42,0.18)");
+
+      axisGroup.append("line")
+        .attr("x1", pad.l).attr("x2", pad.l)
+        .attr("y1", pad.t).attr("y2", h - pad.b)
+        .attr("stroke", "rgba(15,23,42,0.18)");
+
+      // ticks (0..1)
+      const ticks = [0,0.25,0.5,0.75,1];
+      ticks.forEach(t => {
+        const x = xScale(t);
+        axisGroup.append("line")
+          .attr("x1", x).attr("x2", x)
+          .attr("y1", h - pad.b).attr("y2", h - pad.b + 6)
+          .attr("stroke", "rgba(15,23,42,0.18)");
+        axisGroup.append("text")
+          .attr("x", x).attr("y", h - pad.b + 20)
+          .attr("text-anchor","middle")
+          .attr("fill", "rgba(107,114,128,0.95)")
+          .style("font-size","11px")
+          .text(t.toFixed(2));
+      });
+
+      ticks.forEach(t => {
+        const y = yScale(t);
+        axisGroup.append("line")
+          .attr("x1", pad.l - 6).attr("x2", pad.l)
+          .attr("y1", y).attr("y2", y)
+          .attr("stroke", "rgba(15,23,42,0.18)");
+        axisGroup.append("text")
+          .attr("x", pad.l - 10).attr("y", y + 4)
+          .attr("text-anchor","end")
+          .attr("fill", "rgba(107,114,128,0.95)")
+          .style("font-size","11px")
+          .text(t.toFixed(2));
+      });
+
+      // axis labels
+      axisGroup.append("text")
+        .attr("x", pad.l + innerW/2)
+        .attr("y", h - 10)
+        .attr("text-anchor","middle")
+        .attr("fill", "rgba(11,42,74,0.90)")
+        .style("font-weight","800")
+        .style("font-size","12px")
+        .text(`X: ${xLabel}`);
+
+      axisGroup.append("text")
+        .attr("x", 14)
+        .attr("y", pad.t + innerH/2)
+        .attr("transform", `rotate(-90 14 ${pad.t + innerH/2})`)
+        .attr("text-anchor","middle")
+        .attr("fill", "rgba(11,42,74,0.90)")
+        .style("font-weight","800")
+        .style("font-size","12px")
+        .text(`Y: ${yLabel}`);
+
+      // Quadrant labels
+      const qLabel = (txt, x, y) => {
+        axisGroup.append("text")
+          .attr("x", x).attr("y", y)
+          .attr("fill", "rgba(11,42,74,0.75)")
+          .style("font-size","11px")
+          .style("font-weight","800")
+          .text(txt);
+      };
+      qLabel("Q1", xLine + 8, pad.t + 14);
+      qLabel("Q2", pad.l + 8, pad.t + 14);
+      qLabel("Q3", xLine + 8, yLine + 14);
+      qLabel("Q4", pad.l + 8, yLine + 14);
+    }
+
+    function setupScatterEvents(){
+      const wrap = els.scatterWrap;
+
+      wrap.addEventListener("mousemove", (e) => {
+        const rect = wrap.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const my = e.clientY - rect.top;
+
+        // find nearest within radius
+        const hit = hitTest(mx, my);
+        if (!hit){
+          els.tooltip.style.display = "none";
+          return;
+        }
+        showTooltip(hit.rec, mx, my);
+      });
+
+      wrap.addEventListener("mouseleave", () => {
+        els.tooltip.style.display = "none";
+      });
+
+      wrap.addEventListener("click", (e) => {
+        const rect = wrap.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const my = e.clientY - rect.top;
+        const hit = hitTest(mx, my);
+        if (hit){
+          selectRecord(hit.rec);
+        }
+      });
+
+      window.addEventListener("resize", debounce(() => {
+        renderScatter();
+      }, 120));
+    }
+
+    function hitTest(mx, my){
+      // simple nearest in small radius
+      let best = null;
+      let bestDist = Infinity;
+      for (const p of scatterPoints){
+        const dx = mx - p.xPx;
+        const dy = my - p.yPx;
+        const dist = Math.sqrt(dx*dx + dy*dy);
+        const thresh = Math.max(8, p.r + 4);
+        if (dist <= thresh && dist < bestDist){
+          bestDist = dist;
+          best = p;
+        }
+      }
+      return best;
+    }
+
+    function showTooltip(d, mx, my){
+      const tt = els.tooltip;
+      const q = d.qComputed || "Q4";
+      const x = d.xVal ?? 0;
+      const y = d.yVal ?? 0;
+
+      const ventas = Number.isFinite(d.ventasRaw) ? fmt.int(d.ventasRaw) : "—";
+      const importe = Number.isFinite(d.importeRaw) ? fmt.money(d.importeRaw) : "—";
+      const opps = Number.isFinite(d.oppsRaw) ? fmt.int(d.oppsRaw) : (Number.isFinite(d.oppsNorm) ? fmt.num2(d.oppsNorm) : "—");
+
+      tt.innerHTML = `
+        <div class="tt-title">${escapeHtml(d.empresa)}</div>
+        <div class="tt-grid">
+          <div class="tt-k">CPC</div><div class="tt-v">${d.cpc100.toFixed(1)}</div>
+          <div class="tt-k">Cuadrante</div><div class="tt-v">${q}</div>
+          <div class="tt-k">X (${escapeHtml(d.xLabel||"X")})</div><div class="tt-v">${x.toFixed(2)}</div>
+          <div class="tt-k">Y (${escapeHtml(d.yLabel||"Y")})</div><div class="tt-v">${y.toFixed(2)}</div>
+          <div class="tt-k">Ventas</div><div class="tt-v">${ventas}</div>
+          <div class="tt-k">Importe</div><div class="tt-v">${importe}</div>
+          <div class="tt-k">Opps</div><div class="tt-v">${opps}</div>
+          <div class="tt-k">Últ. compra</div><div class="tt-v">${fmt.date(d.ultima)}</div>
+        </div>
+        <div class="tt-note">${escapeHtml(d.estratoLabel ? ("Estrato: " + d.estratoLabel) : "Estrato: —")}</div>
+      `;
+
+      // position
+      const wrap = els.scatterWrap.getBoundingClientRect();
+      const w = wrap.width, h = wrap.height;
+
+      const pad = 12;
+      const ttW = 280;
+      const ttH = 210;
+
+      let left = mx + pad;
+      let top = my + pad;
+
+      if (left + ttW > w) left = mx - ttW - pad;
+      if (top + ttH > h) top = my - ttH - pad;
+
+      tt.style.left = `${left}px`;
+      tt.style.top = `${top}px`;
+      tt.style.display = "block";
+    }
+
+    function escapeHtml(str){
+      return String(str ?? "")
+        .replaceAll("&","&amp;")
+        .replaceAll("<","&lt;")
+        .replaceAll(">","&gt;")
+        .replaceAll('"',"&quot;")
+        .replaceAll("'","&#039;");
+    }
+
+    // =========================
+    // Table
+    // =========================
+    function renderTable(){
+      // Sort
+      const arr = filtered.slice();
+
+      const getVal = (d) => {
+        if (sortKey === "empresa") return d.empresa;
+        if (sortKey === "cpc") return d.cpc100;
+        if (sortKey === "x") return d.xVal ?? 0;
+        if (sortKey === "y") return d.yVal ?? 0;
+        if (sortKey === "quadrant") return d.qComputed || "Q4";
+        if (sortKey === "estrato") return d.estratoLabel || "";
+        if (sortKey === "opps"){
+          const o = Number.isFinite(d.oppsRaw) ? d.oppsRaw : (Number.isFinite(d.oppsNorm) ? d.oppsNorm : 0);
+          return o;
+        }
+        if (sortKey === "ultima") return d.ultima ? new Date(d.ultima).getTime() : 0;
+        return d.cpc100;
+      };
+
+      arr.sort((a,b) => {
+        const va = getVal(a);
+        const vb = getVal(b);
+
+        if (typeof va === "string"){
+          return sortDir === "asc" ? va.localeCompare(vb) : vb.localeCompare(va);
+        }
+        return sortDir === "asc" ? (va - vb) : (vb - va);
+      });
+
+      // Pagination
+      const size = Number(els.pageSize.value) || 50;
+      const totalPages = Math.max(1, Math.ceil(arr.length / size));
+      page = clamp(page, 1, totalPages);
+
+      const start = (page-1)*size;
+      const slice = arr.slice(start, start+size);
+
+      els.pageInfo.textContent = `Página ${page} / ${totalPages} · Mostrando ${start+1}-${Math.min(start+size, arr.length)} de ${arr.length}`;
+
+      // Rows
+      els.tbody.innerHTML = slice.map(d => {
+        const q = d.qComputed || "Q4";
+        const opps = Number.isFinite(d.oppsRaw) ? d.oppsRaw : (Number.isFinite(d.oppsNorm) ? d.oppsNorm : 0);
+        return `
+          <tr data-id="${d.id}">
+            <td title="${escapeHtml(d.empresa)}">${escapeHtml(d.empresa)}</td>
+            <td><span class="tag">${q}</span></td>
+            <td class="right">${d.cpc100.toFixed(1)}</td>
+            <td class="right">${(d.xVal ?? 0).toFixed(2)}</td>
+            <td class="right">${(d.yVal ?? 0).toFixed(2)}</td>
+            <td title="${escapeHtml(d.estratoLabel || "")}">${escapeHtml(d.estratoLabel || "—")}</td>
+            <td class="right">${Number.isFinite(opps) ? (opps % 1 === 0 ? fmt.int(opps) : fmt.num2(opps)) : "—"}</td>
+            <td class="right">${fmt.date(d.ultima)}</td>
+          </tr>
+        `;
+      }).join("");
+
+      // Row click
+      els.tbody.querySelectorAll("tr").forEach(tr => {
+        tr.addEventListener("click", () => {
+          const id = Number(tr.dataset.id);
+          const d = mapped.find(x => x.id === id);
+          if (d) selectRecord(d);
+        });
+      });
+    }
+
+    // =========================
+    // Donut (Google Charts)
+    // =========================
+    function renderDonut(){
+      if (!google.visualization) return;
+
+      const counts = { Q1:0, Q2:0, Q3:0, Q4:0 };
+      for (const d of filtered){
+        counts[d.qComputed || "Q4"]++;
+      }
+
+      const data = google.visualization.arrayToDataTable([
+        ["Cuadrante", "Empresas"],
+        ["Q1", counts.Q1],
+        ["Q2", counts.Q2],
+        ["Q3", counts.Q3],
+        ["Q4", counts.Q4],
+      ]);
+
+      const options = {
+        pieHole: 0.62,
+        legend: { position: "bottom", textStyle: { fontSize: 12 } },
+        chartArea: { left: 10, top: 10, width: "95%", height: "80%" },
+        tooltip: { textStyle: { fontSize: 12 } },
+        backgroundColor: "transparent",
+        // Keep it sober; only a few tones
+        colors: ["#0EA5E9", "#F59E0B", "#0B2A4A", "#94A3B8"],
+        pieSliceTextStyle: { fontSize: 11 },
+      };
+
+      const chart = new google.visualization.PieChart(els.donut);
+      chart.draw(data, options);
+    }
+
+    // =========================
+    // Selection + Drawer
+    // =========================
+    function selectRecord(d){
+      selected = d;
+      renderScatter(); // to highlight
+      openDrawer(d);
+    }
+
+    function openDrawer(d){
+      const q = d.qComputed || "Q4";
+      const qm = quadrantMeta[q] || quadrantMeta.Q4;
+
+      els.dName.textContent = d.empresa;
+      els.dQuadrant.textContent = q;
+      els.dCpc.textContent = `CPC: ${d.cpc100.toFixed(1)}`;
+
+      // Detail grid (show what exists)
+      const kv = [];
+      kv.push(["CPC (0–100)", d.cpc100.toFixed(1)]);
+      kv.push([`X (${d.xLabel||"X"})`, Number.isFinite(d.xVal) ? d.xVal.toFixed(3) : "—"]);
+      kv.push([`Y (${d.yLabel||"Y"})`, Number.isFinite(d.yVal) ? d.yVal.toFixed(3) : "—"]);
+      kv.push(["Estrato", d.estratoLabel || "—"]);
+      kv.push(["Última compra", fmt.date(d.ultima)]);
+
+      if (Number.isFinite(d.ventasRaw)) kv.push(["# ventas acumuladas", fmt.int(d.ventasRaw)]);
+      if (Number.isFinite(d.importeRaw)) kv.push(["Importe total", fmt.money(d.importeRaw)]);
+
+      const opps = Number.isFinite(d.oppsRaw) ? d.oppsRaw : (Number.isFinite(d.oppsNorm) ? d.oppsNorm : NaN);
+      kv.push(["Oportunidades", Number.isFinite(opps) ? (opps % 1 === 0 ? fmt.int(opps) : fmt.num2(opps)) : "—"]);
+
+      // If you already have segment playbook in file, we keep it as context but still show max 2 bullets reco.
+      const fileStrat = d.strategyFromFile ? d.strategyFromFile.trim() : "";
+      const fileChar = d.characteristicsFromFile ? d.characteristicsFromFile.trim() : "";
+
+      const kvHtml = kv.map(([k,v]) => `
+        <div class="k">${escapeHtml(k)}</div>
+        <div class="v">${escapeHtml(v)}</div>
+      `).join("");
+      els.dKv.innerHTML = kvHtml;
+
+      // Reco (max 2 bullets)
+      els.dReco.innerHTML = qm.reco.slice(0,2).map(x => `<li>${escapeHtml(x)}</li>`).join("");
+
+      // Quadrant context bullets (include file context if exists)
+      const qb = [];
+      qb.push(...qm.bullets);
+
+      if (fileChar){
+        qb.push(`(Archivo) ${fileChar}`);
+      }
+      if (fileStrat){
+        // compress long playbook to first 2 lines
+        const lines = fileStrat.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+        const top2 = lines.slice(0,2).map(s => s.replace(/^•\s*/,""));
+        if (top2.length){
+          qb.push(`(Archivo) ${top2.join(" · ")}`);
+        }
+      }
+
+      els.dQuadBullets.innerHTML = qb.slice(0,5).map(x => `<li>${escapeHtml(x)}</li>`).join("");
+
+      // open
+      els.backdrop.style.display = "block";
+      requestAnimationFrame(() => els.drawer.classList.add("open"));
+      els.drawer.setAttribute("aria-hidden", "false");
+    }
+
+    function closeDrawer(){
+      els.drawer.classList.remove("open");
+      els.drawer.setAttribute("aria-hidden", "true");
+      setTimeout(() => {
+        els.backdrop.style.display = "none";
+      }, 160);
+    }
+
+    function centerOnSelected(){
+      // For a single-page canvas, centering is a UX cue: scroll into view and flash highlight.
+      const y = els.scatterWrap.getBoundingClientRect().top + window.scrollY - 14;
+      window.scrollTo({ top: y, behavior: "smooth" });
+
+      // tiny flash by re-rendering highlight a couple times
+      renderScatter();
+      setTimeout(renderScatter, 120);
+      setTimeout(renderScatter, 260);
+    }
+
+    // =========================
+    // Download filtered CSV (client-side)
+    // =========================
+    function downloadFilteredCSV(){
+      const rows = filtered.map(d => d.raw);
+      const csv = Papa.unparse(rows);
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "filtered_export.csv";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    // =========================
+    // Start
+    // =========================
+    loadCSV();
+  </script>
+</body>
+</html>
